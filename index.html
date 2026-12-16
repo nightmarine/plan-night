@@ -1022,7 +1022,7 @@ const hideGate=()=>{const g=$('#gate');if(g)g.hidden=true};
 function scheduleTrack(){clearTimeout(SY.tt);SY.tt=setTimeout(track,1000)}
 function track(){const d=localDocs(),now=Date.now();
  for(const k in d){if(SY.sig[k]===undefined&&!SY.ready)continue;const x=h(d[k]);if(SY.sig[k]!==x){SY.sig[k]=x;SY.ts[k]=now;SY.dirty[k]=1}}
- for(const k in SY.sig)if(!(k in d)&&SY.sig[k]!=='x'){SY.sig[k]='x';SY.ts[k]=now;SY.dirty[k]=2}
+ for(const k in SY.sig)if(!(k in d)&&SY.sig[k]!=='x'&&/^(core|fin|st|[pbdhw]_)/.test(k)){SY.sig[k]='x';SY.ts[k]=now;SY.dirty[k]=2}
  persistMeta();if(SY.ready)push()}
 async function push(){if(!SY.col||!SY.ready||SY.busy||!navigator.onLine||!Object.keys(SY.dirty).length)return;SY.busy=1;stat('Syncing…');await imgsReady;const d=localDocs();
  try{for(const k of Object.keys(SY.dirty)){const ref=SY.col.doc(k);if(SY.dirty[k]===2||!(k in d))await ref.set({del:1,ts:SY.ts[k]});else await ref.set({j:k.startsWith('d_')?JSON.stringify({...JSON.parse(d[k]),img:IMGS.get(k.slice(2))||''}):d[k],ts:SY.ts[k]});delete SY.dirty[k];persistMeta()}stat('Synced');SY.err=0}
@@ -1041,9 +1041,9 @@ function applyRemote(k,r,first){const known=SY.sig[k]!==undefined;if(known&&(r.t
  else if(k==='fin'){const r2=JSON.parse(r.j);if(!known&&first){const m=new Map(r2.map(x=>[x.id,x]));S.fin.forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});S.fin=[...m.values()]}else S.fin=r2}
  else if(k.startsWith('h_')){const id=k.slice(2),i=S.ch.findIndex(x=>x.id===id);if(r.del){if(i>=0)S.ch.splice(i,1);SY.sig[k]='x';SY.ts[k]=r.ts;return true}const o=JSON.parse(r.j);i>=0?S.ch[i]=o:S.ch.push(o)}
  else if(k.startsWith('w_')){const id=k.slice(2),i=S.wb.findIndex(x=>x.id===id);if(r.del){if(i>=0)S.wb.splice(i,1);SY.sig[k]='x';SY.ts[k]=r.ts;return true}const o=JSON.parse(r.j);i>=0?S.wb[i]=o:S.wb.push(o)}
- else if(k==='st'){const r2=JSON.parse(r.j);['terms','courses','exams','links','facs','jobs','jfs'].forEach(q=>{r2[q]=r2[q]||[]});if(!known&&first){const u=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));b.forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});return[...m.values()]},pr=S.st.terms.length===1&&!S.st.courses.length&&!S.st.exams.length&&!S.st.links.length;S.st={goal:r2.goal||S.st.goal||0,fcur:r2.fcur||S.st.fcur,facs:u(r2.facs,S.st.facs),jobs:u(r2.jobs,S.st.jobs),jfs:u(r2.jfs,S.st.jfs),jcur:r2.jcur||S.st.jcur,cur:r2.cur||S.st.cur,terms:pr?r2.terms:u(r2.terms,S.st.terms),courses:u(r2.courses,S.st.courses),exams:u(r2.exams,S.st.exams),links:u(r2.links,S.st.links)}}else S.st=r2;if(!S.st.terms.length){const t={id:uid(),n:'Term 1'};S.st.terms.push(t)}if(!S.st.terms.find(t=>t.id===S.st.cur))S.st.cur=S.st.terms[0].id;stFix()}
+ else if(k==='st'){const r2=JSON.parse(r.j),miss=['facs','jobs','jfs'].filter(q=>r2[q]===undefined);['terms','courses','exams','links','facs','jobs','jfs'].forEach(q=>{r2[q]=r2[q]||[]});if(!known&&first){const u=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));b.forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});return[...m.values()]},pr=S.st.terms.length===1&&!S.st.courses.length&&!S.st.exams.length&&!S.st.links.length;S.st={goal:r2.goal||S.st.goal||0,fcur:r2.fcur||S.st.fcur,facs:u(r2.facs,S.st.facs),jobs:u(r2.jobs,S.st.jobs),jfs:u(r2.jfs,S.st.jfs),jcur:r2.jcur||S.st.jcur,cur:r2.cur||S.st.cur,terms:pr?r2.terms:u(r2.terms,S.st.terms),courses:u(r2.courses,S.st.courses),exams:u(r2.exams,S.st.exams),links:u(r2.links,S.st.links)}}else{const bn=stN(S.st),ob=stBakGet();if(bn>stN(r2)&&(!ob||!ob.st||bn>=stN(ob.st)))try{localStorage.setItem('planner-st-bak',JSON.stringify({t:Date.now(),st:S.st}))}catch(e){}miss.forEach(q=>{r2[q]=S.st[q]||[]});if(miss.length){r2.fcur=r2.fcur||S.st.fcur;r2.jcur=r2.jcur||S.st.jcur;r.__k=1;setTimeout(save,50)}S.st=r2}if(!S.st.terms.length){const t={id:uid(),n:'Term 1'};S.st.terms.push(t)}if(!S.st.terms.find(t=>t.id===S.st.cur))S.st.cur=S.st.terms[0].id;stFix()}
  else return false;
- SY.ts[k]=r.ts;SY.sig[k]=(!known&&first&&(k==='core'||k==='fin'||k==='st'))?h(r.j):h(localDocs()[k]||'');return true}
+ SY.ts[k]=r.ts;SY.sig[k]=(r.__k||(!known&&first&&(k==='core'||k==='fin'||k==='st')))?h(r.j):h(localDocs()[k]||'');return true}
 function refresh(){const ae=document.activeElement;if(bb.busy||dlg.open||(ae&&main.contains(ae)&&(ae.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))))return;go(view)}
 function onSnap(qs){
  if(!SY.ready){if(qs.metadata&&qs.metadata.fromCache)return;
@@ -1056,7 +1056,27 @@ function onSnap(qs){
 /* ---------- Firebase sync (Netlify build): Google sign-in required, data lives in the account ---------- */
 const FIREBASE_CONFIG={apiKey:'AIzaSyBlfuTW2YY5o_L3XxVYLOp17vqTV7NfcTA',authDomain:'plan-a4d97.firebaseapp.com',projectId:'plan-a4d97',storageBucket:'plan-a4d97.firebasestorage.app',messagingSenderId:'626565348289',appId:'1:626565348289:web:917da7f7b4a195ac434d40'};
 const FB={user:null,unsub:null},FB_READY=()=>window.firebase&&!!FIREBASE_CONFIG.apiKey;
-const syncHtml=()=>esc(SY.label)+(FB.user?' · <button class="lk" id="so">Sign out</button>':'');
+const stN=o=>o?['terms','courses','exams','links','facs','jobs','jfs'].reduce((a,q)=>a+((o[q]||[]).length),0):0,
+stBakGet=()=>{try{return JSON.parse(localStorage.getItem('planner-st-bak')||'null')}catch(e){return null}},
+stBakOk=()=>{const o=stBakGet();return !!(o&&o.st&&Date.now()-o.t<2592e5&&stN(o.st)-stN(S.st)>=3)};
+function restoreSt(){const o=stBakGet();if(!o||!o.st)return;const u=(a,b)=>{const m=new Map((a||[]).map(x=>[x.id,x]));(b||[]).forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});return[...m.values()]};['terms','courses','exams','links','facs','jobs','jfs'].forEach(q=>{S.st[q]=u(S.st[q],o.st[q])});try{localStorage.removeItem('planner-st-bak')}catch(e){}stFix();save();stat('Restored');go(view)}
+let bkMsg='';
+function bkNote(t){bkMsg=t;stat(SY.label);clearTimeout(bkNote.t);bkNote.t=setTimeout(()=>{bkMsg='';stat(SY.label)},6000)}
+async function dlBackup(){try{await imgsReady}catch(e){}const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),o={app:'planner',v:2,t:d.toISOString(),s:S,img:Object.fromEntries(IMGS)},a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='planner-backup-'+ds+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);bkNote('Backup saved')}
+async function restoreFile(f){let o;try{o=JSON.parse(await f.text())}catch(e){}const B=o&&o.app==='planner'?(o.s||{st:o.st,wb:o.wb}):null;if(!B){bkNote("Not a planner backup");return}
+ let n=0;const same=(a,x)=>a.some(y=>JSON.stringify(y)===JSON.stringify(x)),
+ u=(a,b,emp)=>{const mp=new Map(),no=[];(a||[]).forEach(x=>{if(x&&x.id)mp.set(x.id,x);else no.push(x)});(b||[]).forEach(x=>{if(x&&x.id){const c=mp.get(x.id);if(!c||(emp&&emp(c)&&!emp(x))){mp.set(x.id,x);n++}}else if(!same(no,x)){no.push(x);n++}});return[...mp.values(),...no]};
+ ['cols','cards','events','bk','ch','wb','fin','shv','cl'].forEach(q=>{if(Array.isArray(B[q]))S[q]=u(S[q],B[q])});
+ if(Array.isArray(B.pages))S.pages=u(S.pages,B.pages,p=>!p.t&&(p.b||[]).length<=1&&!(p.b&&p.b[0]&&p.b[0].x));
+ ['pomo','pm','pt'].forEach(q=>{const r={...(B[q]||{})};for(const k in r)if(!(k in(S[q]||{})))n++;for(const k in(S[q]||{}))r[k]=Math.max(r[k]||0,S[q][k]);S[q]=r});
+ S.fx={...(B.fx||{}),...(S.fx||{})};
+ const im=o.img||{};for(const k in(B.dw||{})){if(!(k in S.dw)){S.dw[k]=B.dw[k];n++}if(im[k]&&!IMGS.has(k)){IMGS.set(k,im[k]);idbSet(k,im[k])}}
+ ['bgoal','dwg','dcur','dfee'].forEach(q=>{if(!S[q]&&B[q])S[q]=B[q]});
+ if(B.st){['terms','courses','exams','links','facs','jobs','jfs'].forEach(q=>{S.st[q]=u(S.st[q],B.st[q],q==='facs'?x=>x.n==='Faculty 1':q==='jfs'?x=>x.n==='Job 1':null)})}
+ if(!S.pages.length)S.pages.push(mkPage(null));stFix();save();go(view);bkNote(n?'Restored '+n+' item'+(n>1?'s':''):'Nothing missing')}
+document.body.insertAdjacentHTML('beforeend','<input id="bkf" type="file" accept="application/json,.json" hidden>');
+document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='bkf'&&t.files&&t.files[0]){const f=t.files[0];restoreFile(f).finally(()=>{t.value=''})}});
+const syncHtml=()=>esc(bkMsg||SY.label)+(stBakOk()?' · <button class="lk" id="rst">Restore</button>':'')+' · <button class="lk" id="bkp">Backup</button> · <button class="lk" id="bki">Import</button>'+(FB.user?' · <button class="lk" id="so">Sign out</button>':'');
 function stat(t){SY.label=t;const e=$('#sync');if(e)e.innerHTML=syncHtml()}
 function showGate(msg,btn){const g=$('#gate');g.hidden=false;g.innerHTML=`<div class="gbox"><div style="font-size:22px;font-weight:600">Planner</div><p class="mt">${msg}</p>${btn?`<button class="btn pri" id="${btn}">${btn==='gsign'?'Sign in with Google':'Retry'}</button>`:''}</div>`}
 const AUTHHINT={'auth/unauthorized-domain':()=>`Add "${location.hostname}" in Firebase > Authentication > Settings > Authorized domains.`,'auth/operation-not-allowed':()=>'Turn on Google in Firebase > Authentication > Sign-in method.','auth/configuration-not-found':()=>'In Firebase > Authentication, click Get started first.','auth/popup-closed-by-user':()=>'The sign-in window was closed. Try again.','auth/cancelled-popup-request':()=>'Try again.','auth/network-request-failed':()=>'Check your internet connection.','auth/invalid-api-key':()=>'The Firebase config in this file looks wrong.','permission-denied':()=>'Publish the Firestore Rules from the setup steps.','failed-precondition':()=>'Create the Firestore database (Build > Firestore Database).','not-found':()=>'Create the Firestore database (Build > Firestore Database).','unavailable':()=>'Check your internet connection.'};
@@ -1078,7 +1098,7 @@ function initSync(){
   SY.col=db.collection('users/'+u.uid+'/planner');stat(navigator.onLine?'Connecting…':'Offline');
   if(KNOWN||!navigator.onLine)hideGate();else{const g=$('#gate');g.hidden=false;g.innerHTML=''}
   FB.unsub=SY.col.onSnapshot(onSnap,e=>{stat('Sync error');if(KNOWN||SY.ready)return;showGate(errMsg(e,'Could not reach your account.'),'gretry')})})}
-document.addEventListener('click',ev=>{const id=ev.target.id;if(id==='gsign')signIn();else if(id==='gretry')location.reload();else if(id==='so')signOutWipe()});
+document.addEventListener('click',ev=>{const id=ev.target.id;if(id==='gsign')signIn();else if(id==='gretry')location.reload();else if(id==='so')signOutWipe();else if(id==='rst')arm(ev.target,restoreSt,'Tap again to restore');else if(id==='bkp')dlBackup();else if(id==='bki')$('#bkf').click()});
 addEventListener('online',()=>{if(SY.col){stat('Syncing…');push();setTimeout(()=>{if(!Object.keys(SY.dirty).length)stat('Synced')},1500)}});
 addEventListener('offline',()=>{if(SY.col)stat('Offline')});
 
@@ -1122,7 +1142,9 @@ const CN={'ต้องทำ':'To do','กำลังทำ':'Doing','เส�
 S.cards=S.cards.filter(c=>!(['a1','a2','a3'].includes(c.id)&&['อ่านบทที่ 3 ชีววิทยา','ติวสอบกลางภาค','ซื้อของเข้าห้อง'].includes(c.t)));
 S.pages=S.pages.filter(p=>!(p.id==='n1'&&p.t==='สรุปบทเรียน'));if(!S.pages.length)S.pages.push(mkPage(null));
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset&&t.dataset.cc){pcol=t.value;t.closest('.pal').querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===t.parentNode));t.parentNode.style.background=t.value}});
-delete S.theme;save();go('board');startSync();
+delete S.theme;save();go('board');const arm=(e,fn,l)=>{if(e.dataset.arm){fn();return}e.dataset.arm=1;e.dataset.t=e.textContent;e.textContent=l||'Tap again to delete';setTimeout(()=>{if(e.isConnected){delete e.dataset.arm;e.textContent=e.dataset.t}},3500)};
+['stfdel','jfdel','bbdelb','sttdel'].forEach(n=>{const f=A[n];if(f)A[n]=e=>arm(e,()=>f(e))});
+startSync();
 </script>
 </body>
 </html>
